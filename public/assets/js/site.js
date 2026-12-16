@@ -62,7 +62,7 @@
       botao.setAttribute('aria-label', fim ? 'Ver a animação de novo' : (video.paused ? 'Continuar animação' : 'Pausar animação'));
     }
     function tocar(doInicio) {
-      if (!video.getAttribute('src')) video.src = 'assets/video/energia/' + (window.innerWidth < 760 ? 'energia-960.' : 'energia-1600.') + formato;
+      if (!video.getAttribute('src')) video.src = 'assets/video/energia/' + (window.innerWidth < 760 ? 'energia-960.' : 'energia-1600.') + formato + '?v=2';
       if (doInicio) { try { video.currentTime = 0; } catch (e) { /* ainda sem dados */ } }
       secao.classList.remove('fim', 'pausado');
       var promessa = video.play();

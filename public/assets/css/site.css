@@ -331,11 +331,11 @@ section { padding: 104px 0 }
 .trajeto.direita .veu::after { opacity: 1 }
 .trajeto.vivo .miolo { position: absolute; left: 0; right: 0; bottom: 7vh }
 .trajeto.vivo .passos { display: block; position: relative; padding: 0; min-height: 230px }
-.trajeto.vivo .passo { position: absolute; left: 0; bottom: 0; width: min(540px, 100%); opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; pointer-events: none }
+.trajeto.vivo .passo { position: absolute; left: 0; bottom: 0; width: min(400px, 100%); opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; pointer-events: none }
 .trajeto.vivo .passo.atual { opacity: 1; transform: none; pointer-events: auto }
 .trajeto.vivo .passo[data-direita] { left: auto; right: 0; width: min(460px, 100%) }
-.trajeto.vivo .passo h2 { font-size: 42px }
-.trajeto.vivo .passo p { font-size: 17px; max-width: 460px }
+.trajeto.vivo .passo h2 { font-size: 38px }
+.trajeto.vivo .passo p { font-size: 16px }
 .trajeto.vivo .progresso { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.08) }
 .trajeto.vivo .progresso i { display: block; height: 100%; width: 100%; background: var(--menta); transform-origin: left; transform: scaleX(var(--p, 0)) }
 .trajeto.vivo .controle { display: grid; place-items: center; position: absolute; top: 24px; right: 24px; z-index: 3; width: 44px; height: 44px; border-radius: 50%;

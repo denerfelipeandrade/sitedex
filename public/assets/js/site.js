@@ -24,92 +24,71 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fechar(); });
   }
 
-  // Da usina à recarga: os quadros do vídeo seguem a rolagem. Só liga com
-  // canvas e sem "reduzir movimento"; senão fica a imagem final e os passos.
+  // Da usina à recarga: o vídeo toca sozinho quando a seção aparece, para
+  // quando ela sai da tela e recomeça do início quando a pessoa volta. Com
+  // "reduzir movimento" (ou sem suporte), fica a imagem final e os passos.
   (function trajeto() {
     var secao = document.querySelector('.trajeto');
     if (!secao) return;
-    var tela = secao.querySelector('.tela');
-    var ctx = tela && tela.getContext && tela.getContext('2d');
+    var video = secao.querySelector('.tela');
     var calmo = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!ctx || calmo || !('IntersectionObserver' in window)) return;
+    if (!video || !video.canPlayType || calmo || !('IntersectionObserver' in window)) return;
+    // MP4 (H.264) toca em quase tudo; WebM (VP9) é a reserva para quem não tem H.264
+    var formato = video.canPlayType('video/mp4; codecs="avc1.4D401F"') ? 'mp4' : (video.canPlayType('video/webm; codecs="vp9"') ? 'webm' : '');
+    if (!formato) return;
 
-    var TOTAL = 120;
-    var pequeno = window.innerWidth < 760;
-    var pasta = 'assets/video/energia/' + (pequeno ? 'p' : 'g') + '/';
-    tela.width = pequeno ? 960 : 1600;
-    tela.height = pequeno ? 540 : 900;
-    var quadros = new Array(TOTAL);
     var passos = [].slice.call(secao.querySelectorAll('.passo'));
     var barra = secao.querySelector('.progresso');
-    var atual = -1, pedido = false, iniciado = false;
+    var botao = secao.querySelector('.controle');
+    var pausadoPelaPessoa = false, visivel = false, laco = 0;
 
+    video.muted = true;
     secao.classList.add('vivo');
 
-    function nome(i) { return pasta + ('00' + (i + 1)).slice(-3) + '.webp'; }
-
-    // carrega em passadas (1 a cada 16, depois 8, 4, 2, 1): a rolagem já
-    // funciona com poucos quadros e vai ficando mais suave
-    function carregar() {
-      var ordem = [], visto = {};
-      [16, 8, 4, 2, 1].forEach(function (passo) {
-        for (var i = 0; i < TOTAL; i += passo) if (!visto[i]) { visto[i] = true; ordem.push(i); }
-      });
-      if (!visto[TOTAL - 1]) ordem.push(TOTAL - 1);
-      var emCurso = 0, k = 0;
-      function proximo() {
-        while (emCurso < 6 && k < ordem.length) {
-          (function (i) {
-            var img = new Image();
-            emCurso++;
-            img.onload = function () { quadros[i] = img; emCurso--; if (atual < 0 || Math.abs(i - alvo()) < Math.abs(atual - alvo())) desenhar(true); proximo(); };
-            img.onerror = function () { emCurso--; proximo(); };
-            img.src = nome(i);
-          })(ordem[k++]);
-        }
-      }
-      proximo();
-    }
-
-    function progresso() {
-      var r = secao.getBoundingClientRect();
-      var curso = r.height - window.innerHeight;
-      return curso > 0 ? Math.min(1, Math.max(0, -r.top / curso)) : 0;
-    }
-    function alvo() { return Math.round(progresso() * (TOTAL - 1)); }
-
-    function maisPerto(i) {
-      for (var d = 0; d < TOTAL; d++) {
-        if (quadros[i - d]) return i - d;
-        if (quadros[i + d]) return i + d;
-      }
-      return -1;
-    }
-
-    function desenhar(forcar) {
-      var p = progresso();
-      var i = maisPerto(Math.round(p * (TOTAL - 1)));
-      if (i >= 0 && (i !== atual || forcar)) { ctx.drawImage(quadros[i], 0, 0, tela.width, tela.height); atual = i; }
-      if (barra) barra.style.setProperty('--p', p.toFixed(4));
-      var ativo = 0;
-      for (var n = 0; n < passos.length; n++) { if (p <= parseFloat(passos[n].getAttribute('data-ate')) + 1e-6) { ativo = n; break; } ativo = n; }
+    function marcarPasso(p) {
+      var ativo = passos.length - 1;
+      for (var n = 0; n < passos.length; n++) { if (p <= parseFloat(passos[n].getAttribute('data-ate'))) { ativo = n; break; } }
       passos.forEach(function (el, n) { el.classList.toggle('atual', n === ativo); });
       secao.classList.toggle('direita', passos[ativo].hasAttribute('data-direita'));
+      if (barra) barra.style.setProperty('--p', p.toFixed(4));
+    }
+    function atualizar() {
+      var p = video.duration ? Math.min(1, video.currentTime / video.duration) : 0;
+      marcarPasso(p);
+      if (!video.paused && !video.ended) laco = window.requestAnimationFrame(atualizar);
+    }
+    function rotulo() {
+      var fim = secao.classList.contains('fim');
+      botao.setAttribute('aria-label', fim ? 'Ver a animação de novo' : (video.paused ? 'Continuar animação' : 'Pausar animação'));
+    }
+    function tocar(doInicio) {
+      if (!video.getAttribute('src')) video.src = 'assets/video/energia/' + (window.innerWidth < 760 ? 'energia-960.' : 'energia-1600.') + formato;
+      if (doInicio) { try { video.currentTime = 0; } catch (e) { /* ainda sem dados */ } }
+      secao.classList.remove('fim', 'pausado');
+      var promessa = video.play();
+      if (promessa && promessa.catch) promessa.catch(function () { secao.classList.add('pausado'); rotulo(); });
     }
 
-    function aoRolar() {
-      if (pedido) return;
-      pedido = true;
-      window.requestAnimationFrame(function () { pedido = false; desenhar(false); });
-    }
+    video.addEventListener('play', function () { secao.classList.remove('pausado'); window.cancelAnimationFrame(laco); laco = window.requestAnimationFrame(atualizar); rotulo(); });
+    video.addEventListener('pause', function () { if (!video.ended) secao.classList.add('pausado'); atualizar(); rotulo(); });
+    video.addEventListener('ended', function () { secao.classList.add('fim'); secao.classList.remove('pausado'); marcarPasso(1); rotulo(); });
 
-    new IntersectionObserver(function (entradas, obs) {
-      if (entradas.some(function (e) { return e.isIntersecting; }) && !iniciado) { iniciado = true; carregar(); obs.disconnect(); }
-    }, { rootMargin: '150% 0px' }).observe(secao);
+    botao.addEventListener('click', function () {
+      if (secao.classList.contains('fim')) { pausadoPelaPessoa = false; tocar(true); }
+      else if (video.paused) { pausadoPelaPessoa = false; tocar(false); }
+      else { pausadoPelaPessoa = true; video.pause(); }
+    });
 
-    window.addEventListener('scroll', aoRolar, { passive: true });
-    window.addEventListener('resize', aoRolar);
-    desenhar(false);
+    new IntersectionObserver(function (entradas) {
+      var e = entradas[entradas.length - 1];
+      var agora = e.isIntersecting && e.intersectionRatio >= 0.5;
+      if (agora === visivel) return;
+      visivel = agora;
+      if (visivel) { if (!pausadoPelaPessoa) tocar(true); }
+      else if (!video.paused) video.pause();
+    }, { threshold: [0, 0.5] }).observe(secao);
+
+    marcarPasso(0);
   })();
 
   var form = document.getElementById('orcamento');
